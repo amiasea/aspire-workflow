@@ -73,7 +73,9 @@ jobs:
             --region "${{ vars.AWS_REGION }}"
 
       - name: Restore
-        run: dotnet restore src/Amiasea.Aspire.Workflow/Amiasea.Aspire.Workflow.csproj
+        run: |
+          dotnet restore src/Amiasea.Aspire.Workflow/Amiasea.Aspire.Workflow.csproj \
+            -p:Configuration=Release
 
       - name: Build
         run: |
