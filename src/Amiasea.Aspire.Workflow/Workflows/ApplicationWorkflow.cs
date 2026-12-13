@@ -170,6 +170,11 @@ internal sealed class ApplicationWorkflow(
           apiResult.Message ?? "Failed to start API.");
     }
 
+    await notifications.WaitForResourceAsync(
+        _api.Resource.Name,
+        KnownResourceStates.Running,
+        cancellationToken);
+
     await notifications.WaitForResourceHealthyAsync(
         _api.Resource.Name,
         cancellationToken);
@@ -186,6 +191,11 @@ internal sealed class ApplicationWorkflow(
           uiResult.Message ?? "Failed to start UI.");
     }
 
+    await notifications.WaitForResourceAsync(
+        _ui.Resource.Name,
+        KnownResourceStates.Running,
+        cancellationToken);
+
     await notifications.WaitForResourceHealthyAsync(
         _ui.Resource.Name,
         cancellationToken);
@@ -196,36 +206,41 @@ internal sealed class ApplicationWorkflow(
     var commands = Services.GetRequiredService<ResourceCommandService>();
     var notifications = Services.GetRequiredService<ResourceNotificationService>();
 
-    // 1. Stop UI first
-    var uiResult = await commands.ExecuteCommandAsync(
-        _ui.Resource,
-        KnownResourceCommands.StopCommand,
-        cancellationToken: cancellationToken);
-
-    if (uiResult.Success)
+    try
     {
-      await notifications.WaitForResourceAsync(
-          _ui.Resource.Name,
-          e => e.Snapshot.State?.Text is null ||
-               e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
-               KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
-          cancellationToken);
+      // 1. Stop UI first
+      var uiResult = await commands.ExecuteCommandAsync(
+          _ui.Resource,
+          KnownResourceCommands.StopCommand,
+          cancellationToken: cancellationToken);
+
+      if (uiResult.Success)
+      {
+        await notifications.WaitForResourceAsync(
+            _ui.Resource.Name,
+            e => e.Snapshot.State?.Text is null ||
+                e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
+                KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
+            cancellationToken);
+      }
     }
-
-    // 2. Stop API (DataWorkflow SQL Server and SchemaGen remain shared)
-    var apiResult = await commands.ExecuteCommandAsync(
-        _api.Resource,
-        KnownResourceCommands.StopCommand,
-        cancellationToken: cancellationToken);
-
-    if (apiResult.Success)
+    finally
     {
-      await notifications.WaitForResourceAsync(
-          _api.Resource.Name,
-          e => e.Snapshot.State?.Text is null ||
-               e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
-               KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
-          cancellationToken);
+      // 2. Stop API (DataWorkflow SQL Server and SchemaGen remain shared)
+      var apiResult = await commands.ExecuteCommandAsync(
+          _api.Resource,
+          KnownResourceCommands.StopCommand,
+          cancellationToken: cancellationToken);
+
+      if (apiResult.Success)
+      {
+        await notifications.WaitForResourceAsync(
+            _api.Resource.Name,
+            e => e.Snapshot.State?.Text is null ||
+                e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
+                KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
+            cancellationToken);
+      }
     }
   }
 
