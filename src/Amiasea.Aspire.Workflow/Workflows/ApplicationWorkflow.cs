@@ -155,50 +155,52 @@ internal sealed class ApplicationWorkflow(
 
   protected override async Task StartCoreAsync(CancellationToken cancellationToken)
   {
-    var commands = Services.GetRequiredService<ResourceCommandService>();
-    var notifications = Services.GetRequiredService<ResourceNotificationService>();
+      var commands = Services.GetRequiredService<ResourceCommandService>();
+      var notifications = Services.GetRequiredService<ResourceNotificationService>();
 
-    // 1. Start API
-    var apiResult = await commands.ExecuteCommandAsync(
-        _api.Resource,
-        KnownResourceCommands.StartCommand,
-        cancellationToken: cancellationToken);
+      // 1. Start API
+      var apiResult = await commands.ExecuteCommandAsync(
+          _api.Resource,
+          KnownResourceCommands.StartCommand,
+          cancellationToken: cancellationToken);
 
-    if (!apiResult.Success)
-    {
-      throw new InvalidOperationException(
-          apiResult.Message ?? "Failed to start API.");
-    }
+      if (!apiResult.Success)
+      {
+          throw new InvalidOperationException(
+              apiResult.Message ?? "Failed to start API.");
+      }
 
-    await notifications.WaitForResourceAsync(
-        _api.Resource.Name,
-        KnownResourceStates.Running,
-        cancellationToken);
+      await notifications.WaitForResourceAsync(
+          _api.Resource.Name,
+          KnownResourceStates.Running,
+          cancellationToken);
 
-    await notifications.WaitForResourceHealthyAsync(
-        _api.Resource.Name,
-        cancellationToken);
+      await notifications.WaitForResourceHealthyAsync(
+          _api.Resource.Name,
+          WaitBehavior.WaitOnResourceUnavailable,
+          cancellationToken);
 
-    // 2. Start UI
-    var uiResult = await commands.ExecuteCommandAsync(
-        _ui.Resource,
-        KnownResourceCommands.StartCommand,
-        cancellationToken: cancellationToken);
+      // 2. Start UI
+      var uiResult = await commands.ExecuteCommandAsync(
+          _ui.Resource,
+          KnownResourceCommands.StartCommand,
+          cancellationToken: cancellationToken);
 
-    if (!uiResult.Success)
-    {
-      throw new InvalidOperationException(
-          uiResult.Message ?? "Failed to start UI.");
-    }
+      if (!uiResult.Success)
+      {
+          throw new InvalidOperationException(
+              uiResult.Message ?? "Failed to start UI.");
+      }
 
-    await notifications.WaitForResourceAsync(
-        _ui.Resource.Name,
-        KnownResourceStates.Running,
-        cancellationToken);
+      await notifications.WaitForResourceAsync(
+          _ui.Resource.Name,
+          KnownResourceStates.Running,
+          cancellationToken);
 
-    await notifications.WaitForResourceHealthyAsync(
-        _ui.Resource.Name,
-        cancellationToken);
+      await notifications.WaitForResourceHealthyAsync(
+          _ui.Resource.Name,
+          WaitBehavior.WaitOnResourceUnavailable,
+          cancellationToken);
   }
 
   protected override async Task StopCoreAsync(CancellationToken cancellationToken)

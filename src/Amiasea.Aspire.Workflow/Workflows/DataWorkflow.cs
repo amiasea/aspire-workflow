@@ -130,83 +130,103 @@ public sealed class DataWorkflow : WorkflowResource<DataWorkflowOptions>
 
   protected override async Task StartCoreAsync(CancellationToken cancellationToken)
   {
-    var commands = Services.GetRequiredService<ResourceCommandService>();
-    var notifications = Services.GetRequiredService<ResourceNotificationService>();
+      var commands = Services.GetRequiredService<ResourceCommandService>();
+      var notifications = Services.GetRequiredService<ResourceNotificationService>();
 
-    // 1. Start SQL Server and wait until healthy.
-    var sqlResult = await commands.ExecuteCommandAsync(
-        Sql.Resource,
-        KnownResourceCommands.StartCommand,
-        cancellationToken: cancellationToken);
+      // 1. Start SQL Server and wait until running and healthy.
+      var sqlResult = await commands.ExecuteCommandAsync(
+          Sql.Resource,
+          KnownResourceCommands.StartCommand,
+          cancellationToken: cancellationToken);
 
-    if (!sqlResult.Success)
-    {
-      throw new InvalidOperationException(
-          sqlResult.Message ?? "Failed to start SQL Server.");
-    }
+      if (!sqlResult.Success)
+      {
+          throw new InvalidOperationException(
+              sqlResult.Message ?? "Failed to start SQL Server.");
+      }
 
-    await notifications.WaitForResourceHealthyAsync(
-        Sql.Resource.Name,
-        cancellationToken);
+      await notifications.WaitForResourceAsync(
+          Sql.Resource.Name,
+          KnownResourceStates.Running,
+          cancellationToken);
 
-    // 2. Ensure the logical database resource is healthy/ready and has a valid connection string.
-    await notifications.WaitForResourceHealthyAsync(
-        Database.Resource.Name,
-        cancellationToken);
+      await notifications.WaitForResourceHealthyAsync(
+          Sql.Resource.Name,
+          WaitBehavior.WaitOnResourceUnavailable,
+          cancellationToken);
 
-    _ = await GetConnectionStringAsync(cancellationToken);
+      // 2. Ensure the logical database resource is running, healthy, and has a valid connection string.
+      await notifications.WaitForResourceAsync(
+          Database.Resource.Name,
+          KnownResourceStates.Running,
+          cancellationToken);
 
-    // 3. Run database migrations and wait for completion.
-    var migrationResult = await commands.ExecuteCommandAsync(
-        Migration.Resource,
-        KnownResourceCommands.StartCommand,
-        cancellationToken: cancellationToken);
+      await notifications.WaitForResourceHealthyAsync(
+          Database.Resource.Name,
+          WaitBehavior.WaitOnResourceUnavailable,
+          cancellationToken);
 
-    if (!migrationResult.Success)
-    {
-      throw new InvalidOperationException(
-          migrationResult.Message ?? "Failed to start database migrations.");
-    }
+      _ = await GetConnectionStringAsync(cancellationToken);
 
-    var migrationEvent = await notifications.WaitForResourceAsync(
-        Migration.Resource.Name,
-        e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text),
-        cancellationToken);
+      // 3. Run database migrations and wait for completion.
+      var migrationResult = await commands.ExecuteCommandAsync(
+          Migration.Resource,
+          KnownResourceCommands.StartCommand,
+          cancellationToken: cancellationToken);
 
-    var finalState = migrationEvent.Snapshot.State?.Text;
-    var exitCode = migrationEvent.Snapshot.ExitCode;
+      if (!migrationResult.Success)
+      {
+          throw new InvalidOperationException(
+              migrationResult.Message ?? "Failed to start database migrations.");
+      }
 
-    if (finalState != KnownResourceStates.Finished &&
-        !(finalState == KnownResourceStates.Exited && exitCode is null or 0))
-    {
-      throw new InvalidOperationException(
-          $"Database migrations failed (state: '{finalState}', exit code: {exitCode}).");
-    }
+      var migrationEvent = await notifications.WaitForResourceAsync(
+          Migration.Resource.Name,
+          e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text),
+          cancellationToken);
+
+      var finalState = migrationEvent.Snapshot.State?.Text;
+      var exitCode = migrationEvent.Snapshot.ExitCode;
+
+      if (finalState != KnownResourceStates.Finished &&
+          !(finalState == KnownResourceStates.Exited && exitCode is null or 0))
+      {
+          throw new InvalidOperationException(
+              $"Database migrations failed (state: '{finalState}', exit code: {exitCode}).");
+      }
   }
 
   protected override async Task StopCoreAsync(CancellationToken cancellationToken)
   {
-    var commands = Services.GetRequiredService<ResourceCommandService>();
-    var notifications = Services.GetRequiredService<ResourceNotificationService>();
+      var commands = Services.GetRequiredService<ResourceCommandService>();
+      var notifications = Services.GetRequiredService<ResourceNotificationService>();
 
-    await commands.ExecuteCommandAsync(
-        Migration.Resource,
-        KnownResourceCommands.StopCommand,
-        cancellationToken: cancellationToken);
+      // Migration is a one-shot container; ignore stop failures if it has already exited/finished.
+      try
+      {
+          await commands.ExecuteCommandAsync(
+              Migration.Resource,
+              KnownResourceCommands.StopCommand,
+              cancellationToken: cancellationToken);
+      }
+      catch
+      {
+          // Already stopped or not running.
+      }
 
-    var sqlResult = await commands.ExecuteCommandAsync(
-        Sql.Resource,
-        KnownResourceCommands.StopCommand,
-        cancellationToken: cancellationToken);
+      var sqlResult = await commands.ExecuteCommandAsync(
+          Sql.Resource,
+          KnownResourceCommands.StopCommand,
+          cancellationToken: cancellationToken);
 
-    if (sqlResult.Success)
-    {
-      await notifications.WaitForResourceAsync(
-          Sql.Resource.Name,
-          e => e.Snapshot.State?.Text is null ||
-               e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
-               KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
-          cancellationToken);
-    }
+      if (sqlResult.Success)
+      {
+          await notifications.WaitForResourceAsync(
+              Sql.Resource.Name,
+              e => e.Snapshot.State?.Text is null ||
+                  e.Snapshot.State.Text == KnownResourceStates.NotStarted ||
+                  KnownResourceStates.TerminalStates.Contains(e.Snapshot.State.Text),
+              cancellationToken);
+      }
   }
 }
