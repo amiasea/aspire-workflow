@@ -12,8 +12,7 @@ internal sealed class ApplicationWorkflowOptions : WorkflowOptions
 }
 
 internal sealed class ApplicationWorkflow(
-    [FromKeyedServices("data")] DataWorkflow dataWorkflow,
-    SchemaGenWorkflow schemaGen) : WorkflowResource<ApplicationWorkflowOptions>
+    [FromKeyedServices("data")] DataWorkflow dataWorkflow) : WorkflowResource<ApplicationWorkflowOptions>
 {
   internal sealed record StartInput
   {
@@ -23,8 +22,7 @@ internal sealed class ApplicationWorkflow(
 
   internal sealed record StartOutput(
       string Ui,
-      string ConnectionString,
-      IReadOnlyList<string> DistributedFiles);
+      string ConnectionString);
 
   private readonly string _instanceId = Guid.NewGuid().ToString("N");
 
@@ -41,7 +39,7 @@ internal sealed class ApplicationWorkflow(
           _isolationLevelReadUncommitted = input.IsolationLevelReadUncommitted;
           await StartAsync(cancellationToken);
           var (ui, db) = await GetOutputsAsync(cancellationToken);
-          return new StartOutput(ui, db, schemaGen.GetDistributedSchemaFiles());
+          return new StartOutput(ui, db);
         },
         successMessage: "UI test workflow is ready.");
 
