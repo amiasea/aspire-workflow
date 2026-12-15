@@ -18,11 +18,7 @@
     <RepositoryUrl>https://github.com/amiasea/aspire-workflow</RepositoryUrl>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <ProjectReference Include="..\..\..\aspire-workflow-contract\src\Amiasea.Aspire.Workflow.Contract\Amiasea.Aspire.Workflow.Contract.csproj" />
-  </ItemGroup>
-
-  <ItemGroup  Condition="'$(Configuration)' == 'Release'">
+  <ItemGroup>
     <PackageReference Include="Amiasea.Aspire.Workflow.Contract" Version="1.0.8"/>
   </ItemGroup>
     
