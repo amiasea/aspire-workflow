@@ -114,19 +114,19 @@ internal sealed class ApplicationWorkflow(
   protected override void ConfigureResources(IServiceProvider services)
   {
     var catalog = services.GetRequiredService<CapabilityCatalog>();
-    var nugetConfig = services.GetRequiredService<NuGetConfigPath>();
+    var nugetAuthToken = services.GetRequiredService<NuGetAuthToken>();
 
     (_api, _ui) = catalog.SourceKind switch
     {
       CapabilitySourceKind.SolutionFile => (
           _api
-              .WithNuGetConfig(nugetConfig.Value)
+              .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
               .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
               .WithEnvironment("Configuration", "Debug")
               .WithEnvironment("CapabilityProjects", catalog.ApiReferenceList)
               .WithBindMount(catalog.CapabilitiesHostRoot, "/external"),
           _ui
-              .WithNuGetConfig(nugetConfig.Value)
+              .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
               .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
               .WithEnvironment("Configuration", "Debug")
               .WithEnvironment("CapabilityProjects", catalog.UiReferenceList)
@@ -135,12 +135,12 @@ internal sealed class ApplicationWorkflow(
 
       CapabilitySourceKind.LockFile => (
           _api
-              .WithNuGetConfig(nugetConfig.Value)
+              .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
               .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
               .WithEnvironment("Configuration", "Release")
               .WithEnvironment("CapabilityPackages", catalog.ApiReferenceList),
           _ui
-              .WithNuGetConfig(nugetConfig.Value)
+              .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
               .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Production")
               .WithEnvironment("Configuration", "Release")
               .WithEnvironment("CapabilityPackages", catalog.UiReferenceList)

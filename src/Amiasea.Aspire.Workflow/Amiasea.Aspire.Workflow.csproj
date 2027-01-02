@@ -26,6 +26,7 @@
     <PackageReference Include="Aspire.Hosting" Version="17.0.1" />
     
     <PackageReference Include="Aspire.Hosting.Azure.Sql" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.AppContainers" Version="17.0.1" />
     
     <PackageReference Include="JasperFx" Version="3.24.0" />
   </ItemGroup>

@@ -96,17 +96,17 @@ public sealed class DataWorkflow : WorkflowResource<DataWorkflowOptions>
   protected override void ConfigureResources(IServiceProvider services)
   {
     var catalog = services.GetRequiredService<CapabilityCatalog>();
-    var nugetConfig = services.GetRequiredService<NuGetConfigPath>();
+    var nugetAuthToken = services.GetRequiredService<NuGetAuthToken>();
 
     Migration = catalog.SourceKind switch
     {
       CapabilitySourceKind.SolutionFile => Migration
-          .WithNuGetConfig(nugetConfig.Value)
+          .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
           .WithEnvironment("MigrationProjects", catalog.MigrationReferenceList)
           .WithBindMount(catalog.CapabilitiesHostRoot, "/external"),
 
       CapabilitySourceKind.LockFile => Migration
-          .WithNuGetConfig(nugetConfig.Value)
+          .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
           .WithEnvironment("MigrationPackages", catalog.MigrationReferenceList),
 
       _ => throw new System.Diagnostics.UnreachableException(

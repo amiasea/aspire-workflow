@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using Aspire.Hosting;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Amiasea.Aspire.Workflow.Contract;
@@ -21,13 +20,11 @@ public static class AmiaseaWorkflowsExtensions
 
         builder.Services.AddSingleton<CapabilityCatalog>();
 
-        builder.AddParameter("nuget-config-path");
-
         builder.Services.AddSingleton(sp =>
         {
-            var path = sp.GetRequiredService<IConfiguration>()["Parameters:nuget-config-path"]
-                ?? throw new InvalidOperationException("Parameter 'nuget-config-path' is required.");
-            return new NuGetConfigPath(path);
+            var token = Environment.GetEnvironmentVariable("NUGET_AUTH_TOKEN")
+                ?? throw new InvalidOperationException("Environment variable 'NUGET_AUTH_TOKEN' is required.");
+            return new NuGetAuthToken(token);
         });
 
         var engine = new WorkflowEngine(builder);

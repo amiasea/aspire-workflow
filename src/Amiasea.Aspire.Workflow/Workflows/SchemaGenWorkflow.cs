@@ -83,10 +83,10 @@ public sealed class SchemaGenWorkflow : WorkflowResource<SchemaGenWorkflowOption
     protected override void ConfigureResources(IServiceProvider services)
     {
         var catalog = services.GetRequiredService<CapabilityCatalog>();
-        var nugetConfig = services.GetRequiredService<NuGetConfigPath>();
+        var nugetAuthToken = services.GetRequiredService<NuGetAuthToken>();
 
         SchemaGen
-            .WithNuGetConfig(nugetConfig.Value)
+            .WithEnvironment("NUGET_AUTH_TOKEN", nugetAuthToken.Value)
             .WithEnvironment(context =>
             {
                 context.EnvironmentVariables["CapabilityProjects"] = catalog.ApiReferenceList;
